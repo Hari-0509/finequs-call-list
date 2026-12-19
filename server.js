@@ -1,19 +1,22 @@
 process.env.TZ = process.env.TZ || 'Asia/Kolkata';
 require('dotenv').config();
-const express = require('express'), crypto = require('crypto'), fs = require('fs'), path = require('path');
+const express = require('express'), crypto = require('crypto'), path = require('path');
+const { pool, init } = require('./db');
+const { seedIfEmpty } = require('./seed');
 const { APP_PIN, SESSION_SECRET, MOCK_AI, PORT = 3000 } = process.env;
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').replace(/^["']|["']$/g, '').trim(); // strips stray quotes/spaces
 const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 if (!APP_PIN || !SESSION_SECRET) { console.error('Set APP_PIN and SESSION_SECRET (see .env.example)'); process.exit(1); }
 
-const DB = path.join(__dirname, 'data', 'db.json');
-let db;
-function save() { fs.mkdirSync(path.dirname(DB), { recursive: true }); fs.writeFileSync(DB + '.tmp', JSON.stringify(db)); fs.renameSync(DB + '.tmp', DB); }
-try { db = JSON.parse(fs.readFileSync(DB)); } catch { db = require('./seed')(); save(); }
-
 const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '50kb' }));
+app.get('/healthz', (req, res) => res.send('ok'));
+const wrap = fn => (req, res, next) => fn(req, res, next).catch(e => { console.error('Request failed:', e.message); res.status(500).json({ error: 'Server error, please try again.' }); });
+
+// ---- row mapping (DB snake_case -> the camelCase the UI uses) ----
+const rowLead = r => ({ id: r.id, name: r.name, phone: r.phone, product: r.product, amount: r.amount, source: r.source, status: r.status, interest: r.interest, followUp: r.follow_up, attempts: r.attempts, lastCallAt: r.last_call_at, handoff: r.handoff });
+const rowCall = r => ({ id: r.id, leadId: r.lead_id, at: r.at, outcome: r.outcome, optOut: r.opt_out, notes: r.notes, summary: r.summary, interest: r.interest, nextAction: r.next_action, followUp: r.follow_up, ai: r.ai, aiEdited: r.ai_edited });
 
 // ---- auth: single PIN -> signed, expiring, HttpOnly cookie ----
 const sign = v => crypto.createHmac('sha256', SESSION_SECRET).update(v).digest('hex');
@@ -54,8 +57,8 @@ function rank(l, now) {
 const t = x => x ? +new Date(x) : 0;
 const cmp = (a, b) => a.rank.tier - b.rank.tier || a.rank.key - b.rank.key || b.amount - a.amount || t(a.lastCallAt) - t(b.lastCallAt) || a.id - b.id;
 
-app.get('/api/leads', (req, res) => {
-  const now = new Date(), all = db.leads.map(l => ({ ...l, rank: rank(l, now) }));
+app.get('/api/leads', wrap(async (req, res) => {
+  const now = new Date(), all = (await pool.query('select * from leads order by id')).rows.map(rowLead).map(l => ({ ...l, rank: rank(l, now) }));
   const q = all.filter(l => l.rank).sort(cmp); q.forEach((l, i) => l.rank.pos = i + 1);
   const n = ts => q.filter(l => ts.includes(l.rank.tier)).length;
   res.json({
@@ -63,38 +66,54 @@ app.get('/api/leads', (req, res) => {
     stats: { total: all.length, toCall: n([1, 2, 3]), callbacks: n([1, 2]), overdue: n([1]), ready: all.filter(l => l.status === 'Ready for Loan Team').length },
     mock: !GEMINI_API_KEY || MOCK_AI === '1'
   });
-});
-app.get('/api/leads/:id/calls', (req, res) => res.json(db.calls.filter(c => c.leadId == req.params.id).reverse()));
+}));
 
-// ---- log a call (independent of AI: notes always save) ----
+app.get('/api/leads/:id/calls', wrap(async (req, res) => {
+  const id = +req.params.id; if (!Number.isInteger(id)) return res.json([]);
+  res.json((await pool.query('select * from calls where lead_id = $1 order by at desc, id desc', [id])).rows.map(rowCall));
+}));
+
+// ---- log a call (independent of AI: notes always save). Call row + lead update happen in ONE transaction. ----
 const OUT = ['Answered', 'No answer', 'Call back', 'Not interested'], INT = ['hot', 'warm', 'cold'];
-app.post('/api/leads/:id/calls', (req, res) => {
-  const l = db.leads.find(x => x.id == req.params.id); if (!l) return res.status(404).json({ error: 'Lead not found' });
-  const b = req.body || {}, notes = String(b.notes || '').trim().slice(0, 500);
+app.post('/api/leads/:id/calls', wrap(async (req, res) => {
+  const id = +req.params.id, b = req.body || {};
+  if (!Number.isInteger(id)) return res.status(404).json({ error: 'Lead not found' });
+  const notes = String(b.notes || '').trim().slice(0, 500);
   const optOut = b.optOut === true, outcome = optOut ? 'Not interested' : b.outcome;
-  if (l.status === 'Opted Out' && !optOut) return res.status(400).json({ error: 'This customer opted out. Calls are blocked.' });
   if (!OUT.includes(outcome)) return res.status(400).json({ error: 'Choose a call outcome' });
   if (!notes) return res.status(400).json({ error: 'Call notes are required' });
   const fu = outcome === 'Not interested' ? null : b.followUp ? new Date(b.followUp) : null;
   if (fu && isNaN(fu)) return res.status(400).json({ error: 'Invalid follow-up date' });
   if (outcome === 'Call back' && !fu) return res.status(400).json({ error: 'Set a follow-up date and time for the call-back' });
-  const interest = INT.includes(b.interest) ? b.interest : l.interest, now = new Date().toISOString();
   const a = b.ai && typeof b.ai === 'object' ? { summary: String(b.ai.summary || '').slice(0, 200), interest: b.ai.interest || null, outcome: b.ai.outcome || null, opt_out: !!b.ai.opt_out, next_action: b.ai.next_action || null, next_date: b.ai.next_date || null } : null;
-  db.calls.push({ id: Date.now(), leadId: l.id, at: now, outcome, optOut, notes, summary: String(b.summary || '').slice(0, 200), interest, nextAction: String(b.nextAction || '').trim().slice(0, 120) || null, followUp: fu && fu.toISOString(), ai: a, aiEdited: !!b.aiEdited });
-  l.lastCallAt = now; l.interest = interest; l.attempts = outcome === 'No answer' ? (l.attempts || 0) + 1 : 0;
-  l.followUp = fu ? fu.toISOString() : null;
-  l.status = optOut ? 'Opted Out' : outcome === 'Not interested' ? 'Not Interested' : outcome === 'No answer' ? 'No Answer' : outcome === 'Call back' ? 'Callback' : (interest === 'hot' || interest === 'warm') ? 'Interested' : 'Contacted';
-  save(); res.json({ ok: true });
-});
+  const c = await pool.connect();
+  try {
+    await c.query('begin');
+    const l = (await c.query('select * from leads where id = $1 for update', [id])).rows[0];
+    if (!l) { await c.query('rollback'); return res.status(404).json({ error: 'Lead not found' }); }
+    if (l.status === 'Opted Out' && !optOut) { await c.query('rollback'); return res.status(400).json({ error: 'This customer opted out. Calls are blocked.' }); }
+    const interest = INT.includes(b.interest) ? b.interest : l.interest;
+    const status = optOut ? 'Opted Out' : outcome === 'Not interested' ? 'Not Interested' : outcome === 'No answer' ? 'No Answer' : outcome === 'Call back' ? 'Callback' : (interest === 'hot' || interest === 'warm') ? 'Interested' : 'Contacted';
+    await c.query(
+      'insert into calls (lead_id, outcome, opt_out, notes, summary, interest, next_action, follow_up, ai, ai_edited) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+      [id, outcome, optOut, notes, String(b.summary || '').slice(0, 200), interest, String(b.nextAction || '').trim().slice(0, 120) || null, fu, a ? JSON.stringify(a) : null, !!b.aiEdited]);
+    await c.query('update leads set status=$2, interest=$3, follow_up=$4, attempts=$5, last_call_at=now() where id=$1',
+      [id, status, interest, fu, outcome === 'No answer' ? l.attempts + 1 : 0]);
+    await c.query('commit');
+    res.json({ ok: true });
+  } catch (e) { await c.query('rollback').catch(() => {}); throw e; }
+  finally { c.release(); }
+}));
 
-app.post('/api/leads/:id/handoff', (req, res) => {
-  const l = db.leads.find(x => x.id == req.params.id), b = req.body || {};
-  if (!l) return res.status(404).json({ error: 'Lead not found' });
-  if (l.status !== 'Interested') return res.status(400).json({ error: 'Only interested leads can be handed off' });
+app.post('/api/leads/:id/handoff', wrap(async (req, res) => {
+  const id = +req.params.id, b = req.body || {};
+  if (!Number.isInteger(id)) return res.status(404).json({ error: 'Lead not found' });
   if (!b.product || !(+b.amount > 0) || !b.purpose) return res.status(400).json({ error: 'Product, amount and purpose are required' });
-  l.status = 'Ready for Loan Team'; l.followUp = null; l.handoff = { product: b.product, amount: +b.amount, purpose: b.purpose, at: new Date().toISOString() };
-  save(); res.json({ ok: true });
-});
+  const ho = { product: String(b.product).slice(0, 60), amount: +b.amount, purpose: String(b.purpose).slice(0, 60), at: new Date().toISOString() };
+  const r = await pool.query("update leads set status='Ready for Loan Team', follow_up=null, handoff=$2 where id=$1 and status='Interested'", [id, JSON.stringify(ho)]);
+  if (!r.rowCount) return res.status(400).json({ error: 'Only interested leads can be handed off' });
+  res.json({ ok: true });
+}));
 
 // ---- Gemini (server-side only; output validated; clear fallback) ----
 const pad = n => String(n).padStart(2, '0');
@@ -180,4 +199,6 @@ app.post('/api/suggest', async (req, res) => {
 });
 
 app.use(express.static(path.join(__dirname, 'public')));
-app.listen(PORT, () => console.log('Running on http://localhost:' + PORT));
+init().then(seedIfEmpty)
+  .then(() => app.listen(PORT, () => console.log('Running on http://localhost:' + PORT + ' (storage: Neon Postgres)')))
+  .catch(e => { console.error('Startup failed:', e.message); process.exit(1); });
