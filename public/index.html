@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Finequs | Smart Telecaller Workspace</title>
+
+  <style>
+    /* ============ Theme ============ */
+    :root {
+      --primary: #5b3fd6;
+      --primary-dark: #2a1a66;
+      --primary-soft: #efeafd;
+      --bg: #f5f3fb;
+      --text: #1d1b2e;
+      --muted: #6b6882;
+      --border: #e4e0f2;
+      --red: #d93a3a;
+      --green: #1f8f55;
+      --amber: #b7791f;
+    }
+
+    /* ============ Base ============ */
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 14px/1.45 system-ui, "Segoe UI", sans-serif;
+      color: var(--text);
+      background: var(--bg);
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    label { display: block; margin: 10px 0 5px; font-size: 13px; font-weight: 600; }
+    .sub { margin: 0 0 14px; color: var(--muted); }
+
+    /* ============ Page layout ============ */
+    .app { display: grid; grid-template-columns: 200px 1fr; min-height: 100vh; }
+    .content { padding: 18px 24px; }
+    .content h1 { margin: 0; font-size: 22px; }
+    .columns { display: grid; grid-template-columns: 330px minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
+    .card { padding: 14px; background: #fff; border: 1px solid var(--border); border-radius: 12px; }
+
+    /* ============ Sidebar ============ */
+    aside { display: flex; flex-direction: column; gap: 6px; padding: 18px 12px; background: var(--primary-dark); color: #fff; }
+    aside .logo { padding: 4px 10px 18px; font-size: 22px; font-weight: 700; }
+    aside a { padding: 10px 12px; border-radius: 10px; color: #d9d1ff; }
+    aside a.active { background: var(--primary); color: #fff; }
+    aside .promo { margin-top: auto; padding: 14px; background: #ffffff14; border-radius: 12px; font-size: 12px; text-align: center; }
+
+    /* ============ Top bar ============ */
+    header { display: flex; align-items: center; gap: 16px; padding: 12px 24px; background: #fff; border-bottom: 1px solid var(--border); }
+    header h2 { margin: 0; font-size: 17px; white-space: nowrap; }
+    header input { flex: 1; max-width: 520px; padding: 9px 16px; border: 1px solid var(--border); border-radius: 20px; }
+    .user { margin-left: auto; text-align: right; font-size: 13px; }
+    .user small { display: block; color: var(--muted); }
+
+    /* ============ Stat cards ============ */
+    .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
+    .stat { padding: 12px 14px; background: #fff; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+    .stat b { display: block; font-size: 24px; line-height: 1.1; }
+    .stat span { font-size: 12px; color: var(--muted); }
+    .stat.danger { background: #fdecec; border-color: #f6c6c6; }
+    .stat.danger b { color: var(--red); }
+    .stat.ok { background: #e9f7ef; }
+    .stat.active { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+    /* ============ Lead list ============ */
+    .tabs { display: flex; gap: 6px; margin: 10px 0; }
+    .tabs button { padding: 5px 12px; background: #fff; border: 1px solid var(--border); border-radius: 16px; font-size: 12px; }
+    .tabs button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .lead-list { display: flex; flex-direction: column; gap: 8px; max-height: 640px; overflow: auto; }
+    .lead { display: flex; gap: 10px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+    .lead:hover { background: var(--bg); }
+    .lead.selected { padding: 9px; border: 2px solid var(--primary); }
+    .lead.inactive { opacity: .6; }
+    .avatar { flex: none; display: grid; place-items: center; width: 38px; height: 38px; background: var(--primary-soft); border-radius: 50%; color: var(--primary); font-weight: 700; }
+    .lead-info { flex: 1; min-width: 0; }
+    .lead-info small { display: block; font-size: 12px; color: var(--muted); }
+    .lead-info small.overdue { color: var(--red); font-weight: 600; }
+
+    /* ============ Badges and tags ============ */
+    .badge { float: right; padding: 1px 8px; background: var(--primary-soft); border-radius: 10px; color: var(--primary); font-size: 11px; font-weight: 600; }
+    .badge.hot { background: #e3f6ec; color: var(--green); }
+    .badge.warn { background: #fdf0d8; color: var(--amber); }
+    .badge.muted { background: #eee; color: var(--muted); }
+    .tag { padding: 2px 8px; background: #e3f6ec; border-radius: 10px; color: var(--green); font-size: 11px; font-weight: 600; }
+    .tag.warn { background: #fdf0d8; color: var(--amber); }
+
+    /* ============ Call panel ============ */
+    .lead-header { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .lead-header b { font-size: 17px; }
+    .panel-tabs { display: flex; gap: 18px; margin-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .panel-tabs button { padding: 10px 2px; background: none; border: 0; color: var(--muted); }
+    .panel-tabs button.on { border-bottom: 2px solid var(--primary); color: var(--primary); font-weight: 600; }
+    .outcomes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .outcomes button { padding: 8px 4px; background: #fff; border: 1px solid var(--border); border-radius: 8px; }
+    .outcomes button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+    textarea, select, .field input { width: 100%; padding: 8px 10px; background: #fff; border: 1px solid var(--border); border-radius: 8px; }
+    .field input:disabled { background: #f0eef7; color: var(--muted); }
+    .char-count { text-align: right; font-size: 12px; color: var(--muted); }
+
+    /* ============ AI suggestion box ============ */
+    .ai-box { margin-top: 10px; padding: 10px 12px; background: var(--primary-soft); border: 1px solid var(--border); border-radius: 10px; }
+    .ai-top { display: flex; justify-content: space-between; align-items: center; }
+    .ai-row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; margin-top: 8px; }
+    .ai-row span { font-size: 13px; font-weight: 600; }
+    .checkbox-row { display: flex; gap: 8px; margin-top: 10px; font-size: 13px; font-weight: 400; }
+    .checkbox-row.small { margin-top: 0; font-size: 12px; }
+    .button-row { display: flex; gap: 8px; margin-top: 10px; }
+    .hint { color: var(--muted); }
+
+    /* ============ Buttons, notes, errors ============ */
+    .btn { padding: 9px 16px; background: #fff; border: 1px solid var(--border); border-radius: 8px; font-weight: 600; }
+    .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn.full { width: 100%; }
+    .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+    .error { margin-top: 8px; padding: 8px 10px; background: #fdecec; border: 1px solid #f6c6c6; border-radius: 8px; color: #8f1f1f; font-size: 13px; }
+    .note { margin: 10px 0; padding: 8px 10px; background: var(--primary-soft); border-radius: 8px; font-size: 12px; }
+
+    /* ============ Call history ============ */
+    .history-item { margin-bottom: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; }
+    .history-item small { color: var(--muted); }
+
+    /* ============ Handoff panel ============ */
+    .steps { display: flex; justify-content: space-between; margin: 12px 0 14px; font-size: 11px; text-align: center; }
+    .steps div { flex: 1; }
+    .steps i { display: grid; place-items: center; width: 24px; height: 24px; margin: 0 auto 4px; background: #fff; border: 2px solid var(--border); border-radius: 50%; font-size: 11px; font-style: normal; }
+    .steps .done i { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .steps .current i { border-color: var(--primary); color: var(--primary); }
+    .check-row { display: flex; gap: 8px; margin: 8px 0; font-size: 13px; }
+    .disabled { opacity: .55; pointer-events: none; }
+
+    /* ============ Toast and login ============ */
+    .toast { position: fixed; bottom: 20px; left: 50%; z-index: 9; padding: 10px 18px; background: var(--primary-dark); border-radius: 8px; color: #fff; transform: translateX(-50%); }
+    #login { position: fixed; inset: 0; z-index: 10; display: none; place-items: center; background: var(--primary-dark); }
+    #login form { width: 300px; padding: 28px; background: #fff; border-radius: 14px; }
+    #login h2 { margin: 0 0 4px; }
+    #login input { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+
+    /* ============ Small screens ============ */
+    @media (max-width: 1150px) {
+      .app { grid-template-columns: 1fr; }
+      aside { display: none; }
+      .columns { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ============ PIN login ============ -->
+  <div id="login">
+    <form id="login-form">
+      <h2>Finequs</h2>
+      <p class="sub">Enter your PIN to open the workspace.</p>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" aria-label="PIN">
+      <div id="login-error" class="error" style="display:none"></div>
+      <button class="btn primary full" style="margin-top:12px">Open workspace</button>
+    </form>
+  </div>
+
+  <!-- ============ App ============ -->
+  <div class="app">
+
+    <aside>
+      <div class="logo">Finequs</div>
+      <a class="active">Call Workspace</a>
+      <a>Today's Leads</a>
+      <a>All Leads</a>
+      <a>Call History</a>
+      <a>Loan Handoff</a>
+      <div class="promo">Enabling easy access to loans across India</div>
+    </aside>
+
+    <div>
+      <header>
+        <h2>Smart Telecaller Workspace</h2>
+        <input id="search" placeholder="Search leads by name, phone, or loan type..." aria-label="Search leads">
+        <div class="user">
+          <b>Telecaller (Demo)</b>
+          <small id="today"></small>
+        </div>
+      </header>
+
+      <main class="content">
+        <h1 id="greeting"></h1>
+        <p class="sub">Here's your call list and lead actions for today.</p>
+
+        <div class="stats" id="stats"></div>
+
+        <div class="columns">
+          <section class="card">
+            <b id="list-title"></b>
+            <div class="tabs" id="list-tabs"></div>
+            <div class="lead-list" id="lead-list"></div>
+          </section>
+
+          <section class="card" id="work"></section>
+          <section class="card" id="side"></section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+<script>
+/* =====================================================================
+   1. Helpers
+   ===================================================================== */
+const $ = selector => document.querySelector(selector);
+
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const inr = amount => '₹' + Number(amount).toLocaleString('en-IN');
+const fmt = date => new Date(date).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const initials = name => name.split(' ').map(w => w[0]).join('').slice(0, 2);
+
+// ISO date -> value for <input type="datetime-local"> (local time)
+function toInput(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+
+function toast(message) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = message;
+  document.body.append(el);
+  setTimeout(() => el.remove(), 2500);
+}
+
+async function api(path, { method = 'GET', body } = {}) {
+  const res = await fetch('/api' + path, {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (res.status === 401) { $('#login').style.display = 'grid'; throw new Error('auth'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Something went wrong');
+  return data;
+}
+
+/* =====================================================================
+   2. Constants
+   ===================================================================== */
+const OUTCOMES = ['Answered', 'No answer', 'Call back', 'Not interested'];
+
+// Clickable stat cards: which leads each one shows
+const CARDS = [
+  { key: 'total',     label: 'Total Leads',         stat: 'total',     cls: '',       title: 'All leads',            match: () => true },
+  { key: 'today',     label: 'To Call Today',       stat: 'toCall',    cls: '',       title: 'To call today',        match: l => l.rank && l.rank.tier <= 3 },
+  { key: 'callbacks', label: 'Callbacks Due',       stat: 'callbacks', cls: '',       title: 'Callbacks due',        match: l => l.rank && l.rank.tier <= 2 },
+  { key: 'overdue',   label: 'Overdue',             stat: 'overdue',   cls: 'danger', title: 'Overdue call-backs',   match: l => l.rank && l.rank.tier === 1 },
+  { key: 'ready',     label: 'Ready for Loan Team', stat: 'ready',     cls: 'ok',     title: 'Ready for loan team',  match: l => l.status === 'Ready for Loan Team' }
+];
+
+// Form input ids -> form field names
+const FIELDS = { 'notes': 'notes', 'f-summary': 'summary', 'f-interest': 'interest', 'f-action': 'action', 'f-followup': 'followUp' };
+
+/* =====================================================================
+   3. State
+   ===================================================================== */
+const blankForm = () => ({ outcome: '', notes: '', summary: '', interest: '', action: '', followUp: '', optOut: false });
+
+const state = {
+  leads: [], stats: {},
+  card: null,            // active stat card key
+  tab: 'queue',          // queue | all | followups
+  search: '',
+  selected: null,        // selected lead id
+  callTab: 'notes',      // notes | history
+  history: [],
+  mock: false,           // server is using mock AI
+  simulateFail: false,   // demo checkbox
+  ai: null,              // last AI suggestion
+  approved: false,       // caller approved the suggestion
+  confirmed: false,      // caller confirmed a conflicting outcome
+  aiError: '', error: '', busy: false
+};
+let form = blankForm();
+
+const currentLead = () => state.leads.find(l => l.id === state.selected);
+const draftKey = () => 'draft:' + state.selected;
+function saveDraft() { try { localStorage.setItem(draftKey(), JSON.stringify(form)); } catch {} }
+
+/* =====================================================================
+   4. Loading and selecting
+   ===================================================================== */
+async function loadLeads() {
+  const data = await api('/leads');
+  state.leads = data.leads;
+  state.stats = data.stats;
+  state.mock = data.mock;
+  if (!currentLead()) state.selected = (state.leads.find(l => l.rank) || state.leads[0] || {}).id;
+  renderAll();
+}
+
+function selectLead(id) {
+  Object.assign(state, { selected: id, ai: null, approved: false, confirmed: false, aiError: '', error: '', callTab: 'notes', history: [] });
+  form = blankForm();
+  try { Object.assign(form, JSON.parse(localStorage.getItem(draftKey()) || '{}')); } catch {}
+  api(`/leads/${id}/calls`).then(rows => { state.history = rows; renderWork(); }).catch(() => {});
+  renderAll();
+}
+
+function visibleLeads() {
+  let list = state.leads;
+  const card = CARDS.find(c => c.key === state.card);
+  if (card) list = list.filter(card.match);
+  else if (state.tab === 'queue') list = list.filter(l => l.rank);
+  else if (state.tab === 'followups') list = list.filter(l => l.followUp && l.rank);
+
+  const q = state.search.toLowerCase();
+  return q ? list.filter(l => (l.name + l.phone + l.product + l.source).toLowerCase().includes(q)) : list;
+}
+
+/* =====================================================================
+   5. Rendering
+   ===================================================================== */
+function renderAll() {
+  const hour = new Date().getHours();
+  $('#greeting').textContent = 'Good ' + (hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening') + '!';
+  $('#today').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  renderStats();
+  renderList();
+  renderWork();
+  renderSide();
+}
+
+/* ---------- Stat cards ---------- */
+function renderStats() {
+  $('#stats').innerHTML = CARDS.map(c => `
+    <div class="stat ${c.cls} ${state.card === c.key ? 'active' : ''}" data-action="card" data-card="${c.key}" role="button" tabindex="0">
+      <b>${state.stats[c.stat] ?? 0}</b>
+      <span>${c.label}</span>
+    </div>`).join('');
+}
+
+/* ---------- Lead list ---------- */
+function leadItem(l) {
+  const badgeClass = l.rank ? (l.interest === 'hot' ? 'hot' : l.rank.tier < 3 ? 'warn' : '') : 'muted';
+  const badgeText = l.rank && l.interest === 'hot' ? 'Hot' : l.status;
+  const reason = l.rank ? `#${l.rank.pos} · ${l.rank.reason}` : l.status === 'Opted Out' ? 'Opted out · do not contact' : 'Not in queue';
+  return `
+    <div class="lead ${l.id === state.selected ? 'selected' : ''} ${l.rank ? '' : 'inactive'}" data-action="select" data-id="${l.id}">
+      <div class="avatar">${esc(initials(l.name))}</div>
+      <div class="lead-info">
+        <span class="badge ${badgeClass}">${esc(badgeText)}</span>
+        <b>${esc(l.name)}</b>
+        <small>${esc(l.phone)} · ${esc(l.source)}</small>
+        <small>${esc(l.product)} · ${inr(l.amount)}</small>
+        <small class="${l.rank && l.rank.tier === 1 ? 'overdue' : ''}">${esc(reason)}</small>
+        ${l.followUp ? `<small>Follow-up: ${fmt(l.followUp)}</small>` : ''}
+      </div>
+    </div>`;
+}
+
+function renderList() {
+  const list = visibleLeads();
+  const card = CARDS.find(c => c.key === state.card);
+  const queueCount = state.leads.filter(l => l.rank).length;
+
+  $('#list-title').innerHTML = card
+    ? `${card.title} (${list.length}) <button class="btn" data-action="card" data-card="${card.key}" style="padding:2px 10px;font-size:12px;margin-left:6px">Show all</button>`
+    : esc(`Today's Call List (${state.leads.length})`);
+
+  $('#list-tabs').innerHTML = [['queue', `Priority Queue (${queueCount})`], ['all', 'All Leads'], ['followups', 'Follow-ups']]
+    .map(([key, label]) => `<button data-action="tab" data-tab="${key}" class="${state.tab === key ? 'on' : ''}">${label}</button>`).join('');
+
+  $('#lead-list').innerHTML = list.length
+    ? list.map(leadItem).join('')
+    : `<p class="sub">${card ? 'No leads in this group right now.' : 'No leads match.'}</p>`;
+}
+
+/* ---------- Call panel (middle) ---------- */
+function historyView() {
+  if (!state.history.length) return '<p class="sub">No calls logged yet.</p>';
+  return state.history.map(c => `
+    <div class="history-item">
+      <b>${esc(c.outcome)}</b>
+      <small>${fmt(c.at)}${c.optOut ? ' · Opted out' : ''}${c.aiEdited ? ' · AI suggestion edited' : ''}</small>
+      <div>${esc(c.notes)}</div>
+      ${c.summary ? `<small>Summary: ${esc(c.summary)}${c.interest ? ' · ' + esc(c.interest) : ''}</small>` : ''}
+      ${c.nextAction ? `<br><small>Next action: ${esc(c.nextAction)}</small>` : ''}
+      ${c.followUp ? `<br><small>Follow-up: ${fmt(c.followUp)}</small>` : ''}
+    </div>`).join('');
+}
+
+function aiPanel() {
+  const ai = state.ai;
+  const closing = form.outcome === 'Not interested';
+  const status = !ai ? '' : state.approved
+    ? '<span class="tag" id="ai-status">Approved</span>'
+    : '<span class="tag warn" id="ai-status">Caller approval required</span>';
+  const hint = closing
+    ? 'Not interested: no follow-up is scheduled and the lead leaves the queue.'
+    : ai && !ai.next_date ? 'No follow-up time found in the notes. Add one if needed.' : '';
+
+  return `
+    <div class="ai-box">
+      <div class="ai-top">
+        <b>Gemini AI Suggestion</b>
+        <span>${ai && state.mock ? '<span class="tag warn">Mock AI</span> ' : ''}${status}</span>
+      </div>
+
+      <div class="field">
+        <div class="ai-row"><span>Summary</span>
+          <input id="f-summary" value="${esc(form.summary)}" maxlength="200"></div>
+        <div class="ai-row"><span>Interest Level</span>
+          <select id="f-interest">
+            <option value="">–</option>
+            ${['hot', 'warm', 'cold'].map(x => `<option ${form.interest === x ? 'selected' : ''}>${x}</option>`).join('')}
+          </select></div>
+        <div class="ai-row"><span>Next Action</span>
+          <input id="f-action" value="${esc(form.action)}" maxlength="120" placeholder="e.g. Discuss interest rate and loan terms"></div>
+        <div class="ai-row"><span>Follow-up Date &amp; Time</span>
+          <input id="f-followup" type="datetime-local" value="${esc(form.followUp)}" ${closing ? 'disabled' : ''}></div>
+      </div>
+
+      <label class="checkbox-row">
+        <input type="checkbox" id="opt-out" ${form.optOut ? 'checked' : ''}>
+        Customer asked not to be contacted again (opt out)
+      </label>
+
+      ${ai ? `
+        <div class="button-row">
+          <button class="btn primary" id="approve-btn" data-action="approve" style="flex:1">${state.approved ? 'Approved ✓' : 'Approve suggestion'}</button>
+          <button class="btn" data-action="discard">Discard</button>
+        </div>
+        ${hint ? `<small class="hint">${hint}</small>` : ''}`
+      : `<div class="note" style="margin-bottom:0">Press Generate AI suggestion and Gemini fills these from your notes. You can also fill them yourself.</div>`}
+    </div>`;
+}
+
+function callForm() {
+  return `
+    <label>Call Outcome *</label>
+    <div class="outcomes">
+      ${OUTCOMES.map(o => `<button data-action="outcome" data-value="${o}" class="${form.outcome === o ? 'on' : ''}">${o}</button>`).join('')}
+    </div>
+
+    <label for="notes">Call Notes *</label>
+    <textarea id="notes" rows="4" maxlength="500" placeholder="What happened on the call?">${esc(form.notes)}</textarea>
+    <div class="char-count"><span id="notes-count">${form.notes.length}</span> / 500</div>
+
+    <button class="btn full" id="generate-btn" data-action="generate" style="margin-top:8px">${state.busy ? 'Generating…' : 'Generate AI suggestion'}</button>
+    <label class="checkbox-row small"><input type="checkbox" id="sim-fail" ${state.simulateFail ? 'checked' : ''}> Demo: simulate API failure</label>
+    ${state.aiError ? `<div class="error">${esc(state.aiError)}</div>` : ''}
+
+    ${aiPanel()}
+
+    ${state.error ? `<div class="error">${esc(state.error)}</div>` : ''}
+    <div class="actions">
+      <button class="btn" data-action="clear">Clear</button>
+      <button class="btn primary" data-action="save">Save Call</button>
+    </div>`;
+}
+
+function renderWork() {
+  const l = currentLead();
+  if (!l) { $('#work').innerHTML = '<p class="sub">Select a lead to log a call.</p>'; return; }
+
+  const header = `
+    <div class="lead-header">
+      <div class="avatar">${esc(initials(l.name))}</div>
+      <div>
+        <b>${esc(l.name)}</b><br>
+        <small class="hint">${esc(l.phone)} · ${esc(l.product)} · ${inr(l.amount)}</small>
+      </div>
+      <span class="badge" style="margin-left:auto">${esc(l.status)}</span>
+    </div>`;
+
+  if (l.status === 'Opted Out') {
+    $('#work').innerHTML = header +
+      '<div class="error">This customer opted out and must not be contacted. Calls are blocked.</div>' +
+      `<div style="margin-top:10px">${historyView()}</div>`;
+    return;
+  }
+
+  $('#work').innerHTML = header + `
+    <div class="panel-tabs" style="margin-top:10px">
+      <button data-action="call-tab" data-value="notes" class="${state.callTab === 'notes' ? 'on' : ''}">Call &amp; Notes</button>
+      <button data-action="call-tab" data-value="history" class="${state.callTab === 'history' ? 'on' : ''}">Call History (${state.history.length})</button>
+    </div>
+    ${state.callTab === 'history' ? historyView() : callForm()}`;
+}
+
+/* ---------- Lead progress and handoff (right) ---------- */
+function renderSide() {
+  const l = currentLead();
+  if (!l) { $('#side').innerHTML = ''; return; }
+
+  const stepIndex = { 'New Lead': 0, 'Contacted': 1, 'Callback': 1, 'No Answer': 1, 'Interested': 2, 'Ready for Loan Team': 3 }[l.status] ?? 0;
+  const steps = ['New', 'Contacted', 'Interested', 'Loan Handoff', 'Processing'];
+  const canHandoff = l.status === 'Interested';
+  const products = ['Personal Loan', 'Business Loan', 'MSME Loan', 'Vehicle Loan', 'Home Loan'];
+  const purposes = ['Personal Expenses', 'Business Expansion', 'Vehicle Purchase', 'Home Renovation', 'Other'];
+
+  const stepper = `
+    <b>Lead Progress</b>
+    <div class="steps">
+      ${steps.map((name, i) => `
+        <div class="${i < stepIndex ? 'done' : i === stepIndex ? 'current' : ''}">
+          <i>${i < stepIndex ? '✓' : i + 1}</i>${name}
+        </div>`).join('')}
+    </div>`;
+
+  if (l.status === 'Ready for Loan Team') {
+    const ho = l.handoff;
+    $('#side').innerHTML = stepper +
+      `<div class="note">Handed off${ho ? ': ' + esc(ho.product) + ', ' + inr(ho.amount) : ''}. This lead is out of your queue.</div>`;
+    return;
+  }
+
+  $('#side').innerHTML = stepper + `
+    <div class="${canHandoff ? '' : 'disabled'}">
+      <b>Loan Handoff Details</b>
+
+      <label for="ho-product">Loan Product *</label>
+      <select id="ho-product">${products.map(p => `<option ${p === l.product ? 'selected' : ''}>${p}</option>`).join('')}</select>
+
+      <label for="ho-amount">Requested Amount *</label>
+      <div class="field"><input id="ho-amount" type="number" value="${l.amount}"></div>
+
+      <label for="ho-purpose">Purpose *</label>
+      <select id="ho-purpose">${purposes.map(p => `<option>${p}</option>`).join('')}</select>
+
+      <div class="check-row"><input type="checkbox" id="ho-agreed"><span>Customer agreed to proceed with the loan application.</span></div>
+      <div class="check-row"><input type="checkbox" id="ho-consent"><span>Customer consented to be contacted by the loan team.</span></div>
+
+      <div class="note">On handoff, status changes to 'Ready for Loan Team' and the lead leaves your call queue.</div>
+      <button class="btn primary full" data-action="handoff">Handoff to Loan Team</button>
+    </div>
+    ${canHandoff ? '' : '<p class="sub" style="margin-top:10px">Handoff opens once a call is saved with an interested lead.</p>'}`;
+}
+
+/* =====================================================================
+   6. Actions
+   ===================================================================== */
+async function generateSuggestion() {
+  if (!form.notes.trim()) { state.aiError = 'Add call notes first, then generate.'; return renderWork(); }
+  state.busy = true; state.aiError = ''; renderWork();
+  try {
+    const { suggestion: s, mock } = await api('/suggest', { method: 'POST', body: { notes: form.notes, simulateFail: state.simulateFail } });
+    state.ai = s;
+    state.mock = mock;
+    Object.assign(form, { summary: s.summary || '', interest: s.interest || '', action: s.next_action || '', followUp: toInput(s.next_date), optOut: !!s.opt_out });
+    if (s.outcome) form.outcome = s.outcome;
+    state.approved = false; state.confirmed = false;
+    saveDraft();
+  } catch (err) {
+    if (err.message !== 'auth') state.aiError = 'AI unavailable. Your notes are kept. Fill in the fields yourself or try again.';
+  }
+  state.busy = false;
+  renderWork();
+}
+
+async function saveCall() {
+  const ai = state.ai;
+  const aiWantsClose = !!ai && (ai.outcome === 'Not interested' || ai.opt_out);
+  state.error = '';
+
+  if (!form.outcome) state.error = 'Choose a call outcome.';
+  else if (ai && !state.approved) state.error = 'Review the AI suggestion, then press Approve suggestion (or Discard) before saving.';
+  else if (!form.notes.trim()) state.error = 'Call notes are required.';
+  else if (form.outcome === 'Call back' && !form.followUp) state.error = 'Set a follow-up date and time for the call-back.';
+  else if (aiWantsClose && form.outcome !== 'Not interested' && !state.confirmed) {
+    state.confirmed = true;
+    state.error = `The notes look like the customer is not interested, but the outcome is "${form.outcome}". Change the outcome, or press Save Call again to confirm.`;
+  }
+  if (state.error) return renderWork();
+
+  const edited = !!ai && (
+    form.summary !== ai.summary || form.interest !== (ai.interest || '') || form.action !== (ai.next_action || '') ||
+    form.followUp !== toInput(ai.next_date) || form.optOut !== !!ai.opt_out || (ai.outcome && form.outcome !== ai.outcome));
+
+  try {
+    await api(`/leads/${state.selected}/calls`, { method: 'POST', body: {
+      outcome: form.outcome, optOut: form.optOut, notes: form.notes, summary: form.summary,
+      interest: form.interest, nextAction: form.action,
+      followUp: form.followUp ? new Date(form.followUp).toISOString() : null,
+      ai, aiEdited: edited
+    }});
+    localStorage.removeItem(draftKey());
+    toast('Call saved');
+    await loadLeads();
+    const next = state.leads.find(l => l.rank && l.id !== state.selected);
+    selectLead(next ? next.id : state.selected);
+  } catch (err) {
+    if (err.message !== 'auth') { state.error = err.message + ' Your notes are still here.'; renderWork(); }
+  }
+}
+
+async function handoff() {
+  if (!$('#ho-agreed').checked || !$('#ho-consent').checked) return toast('Confirm both customer consents first');
+  try {
+    await api(`/leads/${state.selected}/handoff`, { method: 'POST', body: {
+      product: $('#ho-product').value, amount: $('#ho-amount').value, purpose: $('#ho-purpose').value
+    }});
+    toast('Handed off to loan team');
+    await loadLeads();
+  } catch (err) { toast(err.message); }
+}
+
+/* Click actions, wired to data-action="..." attributes in the markup */
+const actions = {
+  select: el => selectLead(+el.dataset.id),
+
+  tab: el => { state.tab = el.dataset.tab; state.card = null; renderAll(); },
+
+  card: el => {
+    state.card = state.card === el.dataset.card ? null : el.dataset.card;
+    const first = state.card && visibleLeads()[0];
+    if (first) selectLead(first.id); else renderAll();
+  },
+
+  'call-tab': el => { state.callTab = el.dataset.value; renderWork(); },
+
+  outcome: el => {
+    form.outcome = el.dataset.value;
+    if (form.outcome === 'Not interested') form.followUp = ''; else form.optOut = false;
+    state.confirmed = false; state.error = '';
+    if (state.ai) state.approved = false;
+    saveDraft(); renderWork();
+  },
+
+  generate: generateSuggestion,
+  save: saveCall,
+  handoff,
+
+  approve: () => { state.approved = true; state.error = ''; renderWork(); },
+
+  discard: () => {
+    state.ai = null; state.approved = false; state.aiError = '';
+    Object.assign(form, { summary: '', interest: '', action: '', followUp: '', optOut: false });
+    saveDraft(); renderWork();
+  },
+
+  clear: () => {
+    form = blankForm();
+    Object.assign(state, { ai: null, approved: false, confirmed: false, aiError: '', error: '' });
+    localStorage.removeItem(draftKey()); renderWork();
+  }
+};
+
+/* =====================================================================
+   7. Events
+   ===================================================================== */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-action]');
+  if (el && actions[el.dataset.action]) actions[el.dataset.action](el);
+});
+
+document.addEventListener('input', e => {
+  const id = e.target.id;
+
+  if (id === 'search') { state.search = e.target.value; return renderList(); }
+  if (id === 'sim-fail') { state.simulateFail = e.target.checked; return; }
+
+  if (id === 'opt-out') {
+    form.optOut = e.target.checked;
+    if (form.optOut) { form.outcome = 'Not interested'; form.followUp = ''; }
+    state.confirmed = false;
+    if (state.ai) state.approved = false;
+    saveDraft();
+    return renderWork();
+  }
+
+  const field = FIELDS[id];
+  if (!field) return;
+  form[field] = e.target.value;
+
+  if (id === 'notes') {
+    $('#notes-count').textContent = form.notes.length;
+  } else if (state.approved) {
+    // editing an approved suggestion cancels the approval
+    state.approved = false;
+    const tag = $('#ai-status'), button = $('#approve-btn');
+    if (tag) { tag.className = 'tag warn'; tag.textContent = 'Edited, approve again'; }
+    if (button) button.textContent = 'Approve suggestion';
+  }
+  saveDraft();
+});
+
+$('#login-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  try {
+    await api('/login', { method: 'POST', body: { pin: $('#pin').value } });
+    $('#login').style.display = 'none';
+    $('#pin').value = '';
+    $('#login-error').style.display = 'none';
+    await loadLeads();
+    selectLead(state.selected);
+  } catch (err) {
+    $('#login-error').textContent = err.message === 'auth' ? 'Wrong PIN' : err.message;
+    $('#login-error').style.display = 'block';
+  }
+});
+
+/* =====================================================================
+   8. Start
+   ===================================================================== */
+loadLeads().then(() => selectLead(state.selected)).catch(() => {});
+</script>
+</body>
+</html>
