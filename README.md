@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Finequs Smart Call List (telecaller workspace)
 
 One screen for one telecaller: ranked call queue, call logging, Gemini-assisted notes, loan-team handoff. Synthetic data only (32 fictional leads, masked numbers).
@@ -45,3 +46,7 @@ Built with Claude (Anthropic) assistance; I reviewed and can explain the code.
 
 ## Next improvements
 Postgres, audit log, per-lead opt-out flag and DND hours, tests for `rank()`, optimistic locking on lead updates.
+=======
+# finequs-call-list
+An AI-powered smart call list for telecallers, featuring lead management, call tracking, Gemini AI insights, and intelligent follow-up prioritization.
+>>>>>>> dbb5a99683a0bd7f875e0bfc199c24a1775e4a2b
