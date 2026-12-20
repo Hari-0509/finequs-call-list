@@ -1,52 +1,70 @@
-<<<<<<< HEAD
-# Finequs Smart Call List (telecaller workspace)
+# Finequs Smart Call List
 
-One screen for one telecaller: ranked call queue, call logging, Gemini-assisted notes, loan-team handoff. Synthetic data only (32 fictional leads, masked numbers).
+One working screen for one telecaller: a ranked call queue, call logging with history, Gemini-assisted notes the caller reviews and approves, and a simple loan-team handoff. Synthetic data only (32 fictional leads, masked numbers, no real calling).
 
 ## Run locally
 ```
 npm install
-cp .env.example .env     # set APP_PIN, SESSION_SECRET (any long random string), GEMINI_API_KEY
+cp .env.example .env     # fill in the values below
 npm start                # http://localhost:3000
 ```
-Env vars: `APP_PIN`, `SESSION_SECRET`, `GEMINI_API_KEY`, optional `GEMINI_MODEL`, `MOCK_AI=1`, `TZ` (default Asia/Kolkata), `PORT`.
-Deploy: Render free web service, build `npm install`, start `npm start`, set the env vars in the dashboard.
+Tables are created and seeded automatically on first start. `npm run reseed` wipes the data and loads fresh demo leads.
+
+## Environment variables (names only, no secrets in Git)
+`APP_PIN`, `SESSION_SECRET`, `GEMINI_API_KEY`, `DATABASE_URL` (Neon Postgres), optional `GEMINI_MODEL`, `MOCK_AI`, `TZ`, `PORT`.
+
+## Deploy
+Render web service (build `npm install`, start `npm start`) with the variables above set in its dashboard, plus a free Neon Postgres database. The PIN is shared privately.
 
 ## Architecture
 ```
-Browser (public/index.html, vanilla JS)  --cookie-->  Express (server.js)
-   draft notes in localStorage                         |- PIN login -> signed HttpOnly cookie
-                                                       |- /api/* guarded server-side
-                                                       |- ranking computed per request
-                                                       |- /api/suggest -> Gemini (key stays on server)
-                                                       '- data/db.json (leads + call history)
+Browser (public/index.html, vanilla JS)
+   |  HTTPS, signed HttpOnly session cookie
+   v
+Express on Render (server.js)
+   |- PIN login -> signed cookie; every /api/* route checked server-side
+   |- ranking computed per request from the leads
+   |- POST /api/suggest -> Gemini REST (key only on the server)
+   v
+Neon Postgres: leads, calls (call row + lead update in one transaction)
 ```
 
 ## Ranking logic
-Excluded: Not Interested, Ready for Loan Team. Order of tiers:
-1. Overdue call-backs, oldest first. 2. Due today, earliest first. 3. Hot. 4. Warm. 5. New leads and no-answer retries (fewer than 3 attempts). 6. Cold, contacted, 3+ no-answers. 7. Scheduled for a later day.
-Ties: higher loan amount, then longest since last call, then lead id (so order is deterministic). Every row shows its reason and rank.
-No-answer without a new date clears the old follow-up (the caller acted on it) and the lead drops to the retry tier.
+Excluded: Not Interested, Opted Out, Ready for Loan Team. Everyone else is ordered by tier:
+1. Overdue call-backs, oldest first
+2. Due today, earliest first
+3. Hot leads
+4. Warm leads
+5. New leads and no-answer retries (fewer than 3 attempts)
+6. Cold, contacted, or 3+ no-answers
+7. Scheduled for a later day
+
+**Ties:** higher loan amount first, then the lead called longest ago, then lead id, so the order never changes between refreshes. Each row shows its rank and a short reason such as "Call-back overdue by 20 h". A no-answer call without a new date clears the old follow-up, because the caller has acted on it, and the lead moves to the retry tier.
 
 ## AI integration and failure handling
-- Server calls Gemini with a JSON schema, temperature 0.2, 15 s timeout, and a prompt that forbids invented facts.
-- Output is validated (enums, ISO date, length limits); anything invalid becomes null.
-- The caller reviews and edits every field; edits are recorded as `aiEdited` with the original suggestion kept.
-- On any AI failure the UI shows a message, notes stay in the form (and in localStorage), and Save Call still works. "Simulate API failure" checkbox demos this.
-- No key or `MOCK_AI=1`: a clearly labelled "Mock AI" keyword heuristic is used.
+- The server asks Gemini for a JSON summary, outcome, interest, next action and follow-up date, with a prompt that forbids inventing facts. Dates are resolved from the current date, and a day with no time defaults to 10:00.
+- Output is validated: enums, date and length limits. Not-interested and opted-out rules are enforced on the server regardless of what the model returned (cold, no follow-up, close-lead action).
+- The caller sees the suggestion in editable fields and must press Approve before Save Call. Edits are recorded (`ai_edited`) and the original suggestion is stored.
+- Notes are never lost: they stay in the form and in the browser's localStorage, and saving a call does not depend on AI. If Gemini fails, the UI says so and the caller fills the fields manually. A "simulate API failure" checkbox demonstrates this.
+- Without a key (or with `MOCK_AI=1`) a clearly labelled mock AI is used.
 
 ## Demo checklist
-Overdue call-back: Arun Kumar, Karthik S. Not interested: Ravi Menon (excluded). AI correction: generate, change interest/date, save, see "AI suggestion edited" in Call History. API failure: tick the simulate box and generate.
+- Overdue call-back: Arun Kumar, Karthik S
+- Not-interested lead: Ravi Menon (greyed out, not in the queue)
+- AI suggestion corrected: generate, change a field, approve, save; Call History shows "AI suggestion edited"
+- API failure keeps notes: tick "simulate API failure" and generate
 
-## Trade-offs / known limitations
-JSON file storage (free hosts may wipe disk on redeploy; swap for Postgres). Single shared PIN, in-memory login throttle. Handoff is a status change only. No pagination, auto-refresh or Activity tab.
+## Trade-offs
+- Ranking runs in Node on all leads, which is simple and explainable and fine for one telecaller; at larger scale it would move into SQL.
+- One shared PIN and an in-memory login throttle; no user accounts.
+- Handoff only changes a lead's status; no loan processing.
+- Free-tier hosting sleeps when idle, so the first load can be slow.
+
+## Known limitations
+No pagination, no auto-refresh, no real telephony, a single user, and timezone is fixed by the `TZ` variable.
 
 ## AI tools used
-Built with Claude (Anthropic) assistance; I reviewed and can explain the code.
+Built with Claude (Anthropic) as a coding assistant, with the app's AI feature powered by Google Gemini. I reviewed the code and can explain every part.
 
-## Next improvements
-Postgres, audit log, per-lead opt-out flag and DND hours, tests for `rank()`, optimistic locking on lead updates.
-=======
-# finequs-call-list
-An AI-powered smart call list for telecallers, featuring lead management, call tracking, Gemini AI insights, and intelligent follow-up prioritization.
->>>>>>> dbb5a99683a0bd7f875e0bfc199c24a1775e4a2b
+## What I would improve next
+Automated tests for `rank()`, per-lead optimistic locking, an audit log, do-not-call hours, pagination and search in SQL, and per-user logins.
